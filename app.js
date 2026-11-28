@@ -28,8 +28,8 @@ const idb = {
   set(k,v){ return new Promise((ok,ko)=>{ const tx=this.db.transaction('kv','readwrite'); tx.objectStore('kv').put(v,k); tx.oncomplete=()=>ok(); tx.onerror=()=>ko(tx.error); }); }
 };
 const DEF_R = {budget:15, exception:30, caves:['Cave principale'], theo:{prenom:'Théo',annee:2016}, majLe:''};
-const CG='Grande cave', CP='Cave blancs & bulles';
-function normCaves(){ let ch=false; if(!R().caves3){ R().caves=[CG,CP,...R().caves.filter(c=>c!=='Cave principale'&&c!==CG&&c!==CP)]; R().caves3=1; R().majLe=now(); ch=true; }
+const CG='Grande cave', CP='Petite cave';
+function normCaves(){ let ch=false; if(!R().caves3){ R().caves=[CG,CP,...R().caves.filter(c=>c!=='Cave principale'&&c!==CG&&c!==CP)]; R().caves3=1; if(R().majLe) R().majLe=now(); ch=true; }
   for(const v of S.vins){ if(v.supprime) continue; if(!v.cave||v.cave==='Cave principale'){ v.cave=(v.type==='rouge'||v.type==='mute')?CG:CP; v.majLe=now(); ch=true; } } return ch; }
 const PT_RX=/portugal|douro|duriense|d[ãa]o\b|alentejo|vinho verde|bairrada|lisboa|set[uú]bal|madeira|porto\b/i;
 function pays(v){ const r=String(v.region||''), i=r.lastIndexOf(','); if(i>=0) return r.slice(i+1).trim(); if(PT_RX.test(r+' '+(v.appellation||''))) return 'Portugal'; if(/france/i.test(r)||APP[v.appellation]) return 'France'; return r.trim()?r.trim():'France'; }
