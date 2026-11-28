@@ -39,6 +39,7 @@ const isFR=v=>!isPT(v)&&!isEtr(v);
 const theoR=()=>R().theo||DEF_R.theo;
 const theoDef=v=>+v.millesime===+theoR().annee;
 const inJulie=v=>v.julie===true;
+const inGarde=v=>v.garder===true;
 const inTheo=v=>!inJulie(v)&&(v.theo===true||(v.theo!==false&&theoDef(v)));
 function theoAge(v){ const t=theoR(), ju=+v.jusqua||9999, de=+v.de||0, ap=+v.apogee||0;
   const C=[10,12,15,16,18,20,21,25,30,40].map(a=>[a,+t.annee+a]).filter(([a,y])=>y>=Y&&y<=ju); if(!C.length) return null;
@@ -164,6 +165,7 @@ const label = v => [v.nom,v.cuvee].filter(Boolean).join(' · ') || 'Vin sans nom
 const dot = v => { const t=TY[v.type]||TY.rouge; return `<span class="dot${t[3]?' eff':''}" style="background:${t[2]}" title="${esc(t[1])}"></span>`; };
 function prixRef(v){ const p=v.expert&&v.expert.prix; if(p&&(+p.min||+p.max)){ const a=+p.min||+p.max, b=+p.max||+p.min; return (a+b)/2; } return +v.prix||0; }
 function statut(v){ const de=+v.de||0, ap=+v.apogee||0, ju=+v.jusqua||0;
+  if(inGarde(v)) return {k:'garde',t:'À conserver',o:9};
   if(!de&&!ap&&!ju) return {k:'inconnu',t:'Garde à préciser',o:5};
   if(ju&&ju<Y) return {k:'passe',t:'À boire d’urgence',o:0};
   if(ju&&ju===Y) return {k:'urgent',t:'Dernière année',o:1};
@@ -194,7 +196,7 @@ function suggere(occ, plat){
   const pri={passe:6,urgent:5,apogee:4,pret:2,inconnu:1,attendre:-9};
   const okPlat = PLATS.find(p=>p[0].test(plat||''));
   const mots = (plat||'').toLowerCase().split(/[^a-zà-ÿœ]+/).filter(m=>m.length>3);
-  return vins().filter(v=>+v.qte>0&&!inTheo(v)&&!inJulie(v)).map(v=>{
+  return vins().filter(v=>+v.qte>0&&!inTheo(v)&&!inJulie(v)&&!inGarde(v)).map(v=>{
     const s=statut(v), p=prixRef(v), exc=isExc(v), eff=String(v.type).startsWith('eff');
     let sc=pri[s.k]||0; const pq=[];
     if(s.o<=1) pq.push('à boire en priorité'); else if(s.k==='apogee') pq.push('à son apogée');
@@ -224,12 +226,12 @@ function chips(el,items,cur,cb){ el.innerHTML=items.map(([k,l])=>`<button class=
 const okImg = s => typeof s==='string' && s.startsWith('data:image/');
 function card(v){ const s=statut(v);
   return `<div class="card${isExc(v)?' exc':''}" role="button" tabindex="0" data-id="${esc(v.id)}">${okImg(v.photo)?`<img src="${esc(v.photo)}" alt="">`:btl(v)}
-  <div><b>${esc(label(v))}${v.millesime?' '+esc(v.millesime):''}</b><small>${esc([v.appellation,v.region].filter(Boolean).join(' · '))}</small><small>${esc([v.cave,v.emplacement].filter(Boolean).join(' — '))}</small>${prov(v)?`<small class="prov">${esc(prov(v))}</small>`:''}${inTheo(v)?`<small class="theo">✦ ${esc(theoTxt(v))}</small>`:''}${inJulie(v)?'<small class="julie">Vin de Julie · gardé pour elle</small>':''}</div>
+  <div><b>${esc(label(v))}${v.millesime?' '+esc(v.millesime):''}</b><small>${esc([v.appellation,v.region].filter(Boolean).join(' · '))}</small><small>${esc([v.cave,v.emplacement].filter(Boolean).join(' — '))}</small>${prov(v)?`<small class="prov">${esc(prov(v))}</small>`:''}${inTheo(v)?`<small class="theo">✦ ${esc(theoTxt(v))}</small>`:''}${inJulie(v)?'<small class="julie">Vin de Julie · gardé pour elle</small>':''}${inGarde(v)?'<small class="garde">Bouteille à conserver · ne pas boire</small>':''}</div>
   <div class="right"><div class="qrow"><button class="qb" data-q="-1" data-id="${esc(v.id)}" aria-label="Sortir une bouteille" ${+v.qte?'':'disabled'}>−</button><span class="qte">${+v.qte||0}</span><button class="qb" data-q="1" data-id="${esc(v.id)}" aria-label="Ajouter une bouteille">+</button></div>${prixTag(v)}<span class="badge b-${s.k}">${esc(+v.qte?s.t:'Épuisé')}</span></div></div>`; }
 function renderCave(){ const ALL=vins(), J=ALL.filter(inJulie), M=ALL.filter(v=>!inJulie(v)); if(f.cave==='__julie'&&!J.length) f.cave=''; const L0=f.cave==='__julie'?J:M, caves=[...new Set([...R().caves,...M.map(v=>v.cave).filter(Boolean)])];
   const nb=a=>a.filter(v=>+v.qte>0).reduce((s,v)=>s+(+v.qte||0),0), lb=(t,a)=>t+' ('+nb(a)+')';
-  const inCave=(v,c)=>!c||c==='__julie'||(c==='__theo'?inTheo(v):c==='__fr'?isFR(v):c==='__pt'?isPT(v):c==='__etr'?isEtr(v):v.cave===c);
-  chips($('#fCave'),[['',lb('Toutes les caves',M)],...caves.map(c=>[c,lb(c,M.filter(v=>v.cave===c))]),...(M.some(inTheo)?[['__theo',lb('✦ '+theoR().prenom+' '+theoR().annee,M.filter(inTheo))]]:[]),...(M.some(isFR)?[['__fr',lb('Vins français',M.filter(isFR))]]:[]),...(M.some(isPT)?[['__pt',lb('Vins portugais',M.filter(isPT))]]:[]),...(M.some(isEtr)?[['__etr',lb('Vins étrangers',M.filter(isEtr))]]:[]),...(J.length?[['__julie',lb('Vins de Julie',J)]]:[])],f.cave,k=>{f.cave=k;renderCave()});
+  const inCave=(v,c)=>!c||c==='__julie'||(c==='__garde'?inGarde(v):c==='__theo'?inTheo(v):c==='__fr'?isFR(v):c==='__pt'?isPT(v):c==='__etr'?isEtr(v):v.cave===c);
+  chips($('#fCave'),[['',lb('Toutes les caves',M)],...caves.map(c=>[c,lb(c,M.filter(v=>v.cave===c))]),...(M.some(inTheo)?[['__theo',lb('✦ '+theoR().prenom+' '+theoR().annee,M.filter(inTheo))]]:[]),...(M.some(isFR)?[['__fr',lb('Vins français',M.filter(isFR))]]:[]),...(M.some(isPT)?[['__pt',lb('Vins portugais',M.filter(isPT))]]:[]),...(M.some(isEtr)?[['__etr',lb('Vins étrangers',M.filter(isEtr))]]:[]),...(M.some(inGarde)?[['__garde',lb('À conserver – ne pas boire',M.filter(inGarde))]]:[]),...(J.length?[['__julie',lb('Vins de Julie',J)]]:[])],f.cave,k=>{f.cave=k;renderCave()});
   const Lc=L0.filter(v=>inCave(v,f.cave));
   chips($('#fType'),[['',lb('Toutes couleurs',Lc)],...TYPES.map(t=>[t[0],lb(t[1],Lc.filter(v=>v.type===t[0]))])],f.type,k=>{f.type=k;renderCave()});
   const Lt=Lc.filter(v=>!f.type||v.type===f.type);
@@ -242,7 +244,7 @@ function renderCave(){ const ALL=vins(), J=ALL.filter(inJulie), M=ALL.filter(v=>
   L.sort(f.stat==='exc'&&tri==='urgence'?by.prix:by[tri]);
   $('#liste').innerHTML = L.length ? L.map(card).join('') : (L0.length ? '<div class="empty"><h3>Aucun vin ici</h3>Changez la recherche ou les filtres.</div>' : '<div class="empty"><h3>Votre cave est vide</h3>Touchez <b>+ Ajouter</b> pour saisir vos premières bouteilles, ou importez un tableau.</div>'); }
 function renderBoire(){ chips($('#occ'),OCC,occSel,k=>{occSel=k;renderBoire();occasion()});
-  const d=vins().filter(v=>+v.qte>0&&!inTheo(v)&&!inJulie(v)), dT=vins().filter(v=>+v.qte>0&&inTheo(v)), tp=theoR().prenom;
+  const d=vins().filter(v=>+v.qte>0&&!inTheo(v)&&!inJulie(v)&&!inGarde(v)), dT=vins().filter(v=>+v.qte>0&&inTheo(v)), tp=theoR().prenom;
   const S2=[[`✦ La cave de ${tp} (${theoR().annee})`,`Ses bouteilles de naissance, mises de côté : elles n’apparaissent pas dans les autres conseils. L’âge indiqué est le plus bel anniversaire pour ouvrir chacune.`,dT],['À boire d’urgence','Leur fenêtre de garde se referme : ouvrez-les avant de les perdre.',d.filter(v=>statut(v).o<=1)],
    ['À leur apogée','Le meilleur moment pour les servir, c’est maintenant.',d.filter(v=>statut(v).k==='apogee')],
    ['Au quotidien, petit budget',`Prêts à boire, jusqu'à ${R().budget} € la bouteille.`,d.filter(v=>isBudget(v)&&statut(v).k!=='attendre'&&statut(v).k!=='inconnu')],
@@ -318,7 +320,7 @@ function openFiche(id){ const v=vins().find(x=>x.id===id); if(!v) return closeSh
   <div class="row"><button class="btn ghost" id="fEdit">Modifier</button><button class="btn ghost" id="fDup">Dupliquer</button><button class="btn" id="fExp">${e?'Mettre à jour la fiche Claude':'Fiche Claude'}</button></div>
   <fieldset><legend>Identité ${pen('id')}</legend>${dl([['Producteur',v.producteur],['Cépages',v.cepages],['Degré',v.degre?v.degre+' %':'']])}</fieldset>
   <fieldset><legend>Achat & provenance ${pen('achat')}</legend>${dl([['Lieu',v.lieuAchat],['Date',v.dateAchat],['Prix',v.prix?euro(v.prix):''],['Contact',v.contact],['Provenance',[v.provenance,v.deQui].filter(Boolean).join(' — ')],['Note',v.noteEntree]])}${v.provenance||v.deQui?'':`<button class="lnk" data-pen="prov">+ Ajouter la provenance (cadeau, de qui…)</button>`}</fieldset>
-  <fieldset><legend>Gestion ${pen('gestion')}</legend>${dl([['Cave',v.cave],['Collection',inJulie(v)?'Vins de Julie — gardé pour elle, hors de ma cave':theoTxt(v)],['Emplacement',v.emplacement],['À boire',[v.de&&'dès '+v.de,v.apogee&&'apogée '+v.apogee,v.jusqua&&'jusqu’en '+v.jusqua].filter(Boolean).join(' · ')],['Entrées',v.qteEntree],['Service',[v.temp,v.carafe].filter(Boolean).join(' — ')],['Accords',v.accords]])}</fieldset>
+  <fieldset><legend>Gestion ${pen('gestion')}</legend>${dl([['Cave',v.cave],['Collection',inJulie(v)?'Vins de Julie — gardé pour elle, hors de ma cave':inGarde(v)?'À conserver – ne pas boire':theoTxt(v)],['Emplacement',v.emplacement],['À boire',[v.de&&'dès '+v.de,v.apogee&&'apogée '+v.apogee,v.jusqua&&'jusqu’en '+v.jusqua].filter(Boolean).join(' · ')],['Entrées',v.qteEntree],['Service',[v.temp,v.carafe].filter(Boolean).join(' — ')],['Accords',v.accords]])}</fieldset>
   <fieldset><legend>Dégustation ${pen('degus')}</legend>${dl([['Guide Hachette',(v.guideNote?GUIDE[v.guideNote]:'')+(v.guideCC?' ♥ coup de cœur':'')+(v.guideEdition?' (éd. '+v.guideEdition+')':'')],['Commentaire du Guide',v.guideComment],['Ma note',v.maNote?'★'.repeat(+v.maNote):''],['Mes commentaires',v.mesComments]])}</fieldset>
   ${e?`<div class="expert"><h3 style="font-size:24px">L’avis du caviste</h3><p class="note">Fiche du ${esc(e.date||'')}${e.fiabilite?' · fiabilité '+esc(e.fiabilite):''}</p>
    ${e.presentation?`<p>${esc(e.presentation)}</p>`:''}${e.avis?`<p><b>Ce qu’on en dit :</b> ${esc(e.avis)}</p>`:''}${e.degustation?`<p><b>En bouche :</b> ${esc(e.degustation)}</p>`:''}
@@ -360,7 +362,7 @@ function openForm(v={},titre,sec){ v={type:'rouge',format:'75 cl',qte:1,cave:R()
   <datalist id="dlApp">${Object.keys(APP).map(a=>`<option value="${esc(a)}">`).join('')}</datalist>
   <datalist id="dlNom">${prev('nom').map(a=>`<option value="${esc(a)}">`).join('')}</datalist><datalist id="dlProd">${prev('producteur').map(a=>`<option value="${esc(a)}">`).join('')}</datalist>
   <fieldset><legend id="s-gestion">Gestion</legend><div class="grid2">${inp('qte','Quantité en cave',v.qte,'number','min="0"')}
-  <label>Cave<input name="cave" list="dlc" value="${esc(v.cave||'')}"><datalist id="dlc">${R().caves.map(c=>`<option value="${esc(c)}">`).join('')}</datalist></label>${inp('emplacement','Emplacement (casier, rangée…)',v.emplacement)}<label style="display:flex;gap:8px;align-items:center;color:var(--ink);grid-column:1/-1"><input type="checkbox" name="theoX" ${inTheo(v)?'checked':''}> ✦ Réserver pour la cave de ${esc(theoR().prenom)}</label><label style="display:flex;gap:8px;align-items:center;color:var(--ink);grid-column:1/-1"><input type="checkbox" name="julieX" ${inJulie(v)?'checked':''}> Vin de Julie (gardé pour elle, hors de ma cave)</label>
+  <label>Cave<input name="cave" list="dlc" value="${esc(v.cave||'')}"><datalist id="dlc">${R().caves.map(c=>`<option value="${esc(c)}">`).join('')}</datalist></label>${inp('emplacement','Emplacement (casier, rangée…)',v.emplacement)}<label style="display:flex;gap:8px;align-items:center;color:var(--ink);grid-column:1/-1"><input type="checkbox" name="theoX" ${inTheo(v)?'checked':''}> ✦ Réserver pour la cave de ${esc(theoR().prenom)}</label><label style="display:flex;gap:8px;align-items:center;color:var(--ink);grid-column:1/-1"><input type="checkbox" name="julieX" ${inJulie(v)?'checked':''}> Vin de Julie (gardé pour elle, hors de ma cave)</label><label style="display:flex;gap:8px;align-items:center;color:var(--ink);grid-column:1/-1"><input type="checkbox" name="garderX" ${inGarde(v)?'checked':''}> Bouteille à conserver – ne pas boire</label>
   ${inp('de','À boire à partir de',v.de,'number')}${inp('apogee','Apogée',v.apogee,'number')}${inp('jusqua','À boire jusqu’en',v.jusqua,'number')}</div></fieldset>
   <fieldset><legend id="s-achat">Achat</legend><div class="grid2">${inp('prix','Prix unitaire (€)',v.prix,'number')}${inp('dateAchat','Date d’achat',v.dateAchat||(id?'':today()),'date')}${inp('lieuAchat','Lieu d’achat',v.lieuAchat,'text','list="dlLieu"')}${inp('contact','Contact',v.contact)}</div>
   <datalist id="dlLieu">${prev('lieuAchat').map(a=>`<option value="${esc(a)}">`).join('')}</datalist></fieldset>
@@ -378,10 +380,10 @@ function openForm(v={},titre,sec){ v={type:'rouge',format:'75 cl',qte:1,cave:R()
   document.querySelectorAll('#vf [name=type]').forEach(r=>r.addEventListener('change',()=>v.typeManuel=true));
   const go=async sim=>{ const fm=$('#vf'); if(!fm.reportValidity()) return; const d={};
     for(const el of fm.querySelectorAll('[name]')){ if(el.type==='radio'){ if(el.checked) d[el.name]=el.value; } else if(el.type==='checkbox') d[el.name]=el.checked; else if(el.type==='number') d[el.name]=num(el.value); else d[el.name]=el.value.trim(); }
-    d.julie=d.julieX?true:null; delete d.julieX; d.theo=d.julie?false:((d.theoX===theoDef(d))?null:d.theoX); delete d.theoX; d.qte=Math.max(0,parseInt(d.qte)||0); if(v.photo) d.photo=v.photo; if(!id){ d.qteEntree=d.qte; if(v.photo) d.photo=v.photo; if(v.expert) d.expert=v.expert; }
+    d.julie=d.julieX?true:null; delete d.julieX; d.garder=d.garderX?true:null; delete d.garderX; d.theo=d.julie?false:((d.theoX===theoDef(d))?null:d.theoX); delete d.theoX; d.qte=Math.max(0,parseInt(d.qte)||0); if(v.photo) d.photo=v.photo; if(!id){ d.qteEntree=d.qte; if(v.photo) d.photo=v.photo; if(v.expert) d.expert=v.expert; }
     if(d.cave&&!R().caves.includes(d.cave)) R().caves.push(d.cave); if(R().derniereCave!==d.cave){ R().derniereCave=d.cave; R().majLe=now(); }
     const nid=await saveVin(id,d); toast(id?'Fiche mise à jour':'Vin ajouté à la cave');
-    if(sim){ const c={...d}; delete c.photo; delete c.expert; delete c.theo; delete c.julie; c.millesime=''; c.qte=1; c.emplacement=''; openForm(c,'Même vin : changez le millésime, la quantité ou l’emplacement'); } else openFiche(nid); };
+    if(sim){ const c={...d}; delete c.photo; delete c.expert; delete c.theo; delete c.julie; delete c.garder; c.millesime=''; c.qte=1; c.emplacement=''; openForm(c,'Même vin : changez le millésime, la quantité ou l’emplacement'); } else openFiche(nid); };
   $('#vf').onsubmit=e=>{ e.preventDefault(); go(false); };
   if(sec){ const t=$('#s-'+sec); if(t) setTimeout(()=>{ t.scrollIntoView({block:'start',behavior:'smooth'}); const f=(t.closest('fieldset,details')||t).querySelector('input,select,textarea'); if(f&&sec!=='degus') f.focus({preventScroll:true}); },60); }
   $('#vfPhoto').onchange=async e=>{ const fl=e.target.files[0]; if(!fl) return; try{ v.photo=await vignette(fl); const ph=e.target.closest('.ph'); ph.querySelector('img,svg').outerHTML=`<img src="${v.photo}" alt="">`; ph.querySelector('span').textContent='Changer la photo'; }catch(er){ toast(er.message); } }; const s=$('#saveSim'); if(s) s.onclick=()=>go(true); }
