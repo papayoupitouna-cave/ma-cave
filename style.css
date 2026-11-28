@@ -157,3 +157,10 @@ h1,h2,h3,legend,.qte{font-family:"Cormorant Garamond",Georgia,serif}
 /* barre annuler v2.1 */
 #undo.on{flex-wrap:wrap;row-gap:0}
 #undo.on span{flex:1 1 100%;padding-top:6px}
+
+.card{border-left:6px solid var(--tc,var(--line))}
+.tag{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:700;line-height:1;padding:3px 9px;border-radius:999px;margin-bottom:4px;letter-spacing:.03em;text-transform:uppercase}
+.tg-bla{background:#e2c046;color:#2b1d10}.tg-mo{background:#d18f22;color:#fff}.tg-rou{background:#7a1f3d;color:#fff}.tg-po{background:#4a1424;color:#fff}
+.tg-ros{background:#e9a493;color:#4a2018}.tg-ros::before{content:'';width:9px;height:9px;border-radius:50%;background:#d98572;box-shadow:0 0 0 1.5px #fff}
+.tg-bul{background:#fff;color:#5a5140;border:1px solid #cfc6b3}.tg-bul .bul{width:16px;height:11px;fill:none;stroke:#b8a77e;stroke-width:1.3}
+.tg-cha{background:linear-gradient(135deg,#f6e7b0,#d9b45a 55%,#b8902f);color:#3a2a08;border:1px solid #b8902f}.tg-cha .lys{font-size:14px;color:#8a6414;line-height:1}
