@@ -166,12 +166,13 @@ const dot = v => { const t=TY[v.type]||TY.rouge; return `<span class="dot${t[3]?
 function prixRef(v){ const p=v.expert&&v.expert.prix; if(p&&(+p.min||+p.max)){ const a=+p.min||+p.max, b=+p.max||+p.min; return (a+b)/2; } return +v.prix||0; }
 function statut(v){ const de=+v.de||0, ap=+v.apogee||0, ju=+v.jusqua||0;
   if(inGarde(v)) return {k:'garde',t:'À conserver',o:9};
-  if(!de&&!ap&&!ju) return {k:'inconnu',t:'Garde à préciser',o:5};
-  if(ju&&ju<Y) return {k:'passe',t:'À boire d’urgence',o:0};
-  if(ju&&ju===Y) return {k:'urgent',t:'Dernière année',o:1};
-  if(de&&de>Y) return {k:'attendre',t:'À attendre ('+de+')',o:4};
-  if(ap&&Math.abs(ap-Y)<=1) return {k:'apogee',t:'À son apogée',o:2};
-  return {k:'pret',t:'Prêt à boire',o:3}; }
+  if(!de&&!ap&&!ju) return {k:'inconnu',t:'Garde à préciser',o:6};
+  if(ju&&ju<Y) return {k:'passe',t:'À boire vite',o:0};
+  if(ju&&ju===Y) return {k:'urgent',t:'À boire vite',o:1};
+  if(de&&de>Y) return {k:'attendre',t:'Patience · dès '+de,o:5};
+  if(ap&&Math.abs(ap-Y)<=1) return {k:'apogee',t:'Au top maintenant',o:3};
+  if(ap&&ap<Y) return {k:'decline',t:'Ne plus attendre'+(ju?' · avant '+ju:''),o:2};
+  return {k:'pret',t:'Ouvrable'+(ap?' · encore mieux en '+ap:''),o:4}; }
 const isExc = v => v.guideNote==='3' || v.guideCC || prixRef(v) >= (+R().exception||40);
 const isBudget = v => { const p=prixRef(v); return p>0 && p<=(+R().budget||15); };
 (()=>{ const st=document.createElement('style'); st.textContent='.prix{font-size:13px;font-weight:700;padding:2px 8px;border-radius:999px;white-space:nowrap;background:var(--soft);color:var(--ink)}.prix.p-exc{background:var(--gold);color:#fff}.prix.p-bud{color:var(--ok)}.right{gap:5px}'; document.head.appendChild(st); })();
@@ -193,13 +194,13 @@ const PLATS = [
   [/salade|l[ée]gume|v[ée]g[ée]tarien|asiatique|[ée]pic/i, ['blanc','rose'], 'ce plat'],
 ];
 function suggere(occ, plat){
-  const pri={passe:6,urgent:5,apogee:4,pret:2,inconnu:1,attendre:-9};
+  const pri={passe:6,urgent:5,decline:5,apogee:4,pret:2,inconnu:1,attendre:-9};
   const okPlat = PLATS.find(p=>p[0].test(plat||''));
   const mots = (plat||'').toLowerCase().split(/[^a-zà-ÿœ]+/).filter(m=>m.length>3);
   return vins().filter(v=>+v.qte>0&&!inTheo(v)&&!inJulie(v)&&!inGarde(v)).map(v=>{
     const s=statut(v), p=prixRef(v), exc=isExc(v), eff=String(v.type).startsWith('eff');
     let sc=pri[s.k]||0; const pq=[];
-    if(s.o<=1) pq.push('à boire en priorité'); else if(s.k==='apogee') pq.push('à son apogée');
+    if(s.o<=1) pq.push('à boire en priorité'); else if(s.k==='decline') pq.push('à ne plus attendre'); else if(s.k==='apogee') pq.push('au top maintenant');
     switch(occ){
       case 'quotidien': if(exc) sc-=8; if(isBudget(v)||!p) sc+=3; break;
       case 'budget': if(!isBudget(v)) sc-=8; else { sc+=4-p/10; pq.push(euro(p)); } break;
@@ -235,7 +236,7 @@ function renderCave(){ const ALL=vins(), J=ALL.filter(inJulie), M=ALL.filter(v=>
   const Lc=L0.filter(v=>inCave(v,f.cave));
   chips($('#fType'),[['',lb('Toutes couleurs',Lc)],...TYPES.map(t=>[t[0],lb(t[1],Lc.filter(v=>v.type===t[0]))])],f.type,k=>{f.type=k;renderCave()});
   const Lt=Lc.filter(v=>!f.type||v.type===f.type);
-  chips($('#fStat'),[['',lb('Tous',Lt)],['urg',lb('À boire vite',Lt.filter(v=>statut(v).o<=1))],['apogee',lb('Apogée',Lt.filter(v=>statut(v).k==='apogee'))],['pret',lb('Prêts',Lt.filter(v=>statut(v).k==='pret'))],['attendre',lb('À attendre',Lt.filter(v=>statut(v).k==='attendre'))],['exc',lb('Exception',Lt.filter(isExc))],['vide','Épuisés ('+Lt.filter(v=>!(+v.qte)).length+')']],f.stat,k=>{f.stat=k;renderCave()});
+  chips($('#fStat'),[['',lb('Tous',Lt)],['urg',lb('À boire vite',Lt.filter(v=>statut(v).o<=1))],['decline',lb('Ne plus attendre',Lt.filter(v=>statut(v).k==='decline'))],['apogee',lb('Au top',Lt.filter(v=>statut(v).k==='apogee'))],['pret',lb('Ouvrables',Lt.filter(v=>statut(v).k==='pret'))],['attendre',lb('Patience',Lt.filter(v=>statut(v).k==='attendre'))],['exc',lb('Exception',Lt.filter(isExc))],['vide','Épuisés ('+Lt.filter(v=>!(+v.qte)).length+')']],f.stat,k=>{f.stat=k;renderCave()});
   const q=$('#q').value.trim().toLowerCase(), tri=$('#tri').value;
   let L=L0.filter(v=>inCave(v,f.cave)&&(!f.type||v.type===f.type));
   if(f.stat==='vide') L=L.filter(v=>!(+v.qte)); else { L=L.filter(v=>+v.qte>0); if(f.stat==='urg') L=L.filter(v=>statut(v).o<=1); else if(f.stat==='exc') L=L.filter(isExc); else if(f.stat) L=L.filter(v=>statut(v).k===f.stat); }
@@ -246,10 +247,11 @@ function renderCave(){ const ALL=vins(), J=ALL.filter(inJulie), M=ALL.filter(v=>
 function renderBoire(){ chips($('#occ'),OCC,occSel,k=>{occSel=k;renderBoire();occasion()});
   const d=vins().filter(v=>+v.qte>0&&!inTheo(v)&&!inJulie(v)&&!inGarde(v)), dT=vins().filter(v=>+v.qte>0&&inTheo(v)), tp=theoR().prenom;
   const S2=[[`✦ La cave de ${tp} (${theoR().annee})`,`Ses bouteilles de naissance, mises de côté : elles n’apparaissent pas dans les autres conseils. L’âge indiqué est le plus bel anniversaire pour ouvrir chacune.`,dT],['À boire d’urgence','Leur fenêtre de garde se referme : ouvrez-les avant de les perdre.',d.filter(v=>statut(v).o<=1)],
-   ['À leur apogée','Le meilleur moment pour les servir, c’est maintenant.',d.filter(v=>statut(v).k==='apogee')],
+   ['Ne plus attendre','Ils ont passé leur meilleur moment : ouvrez-les avant la date indiquée.',d.filter(v=>statut(v).k==='decline')],
+   ['Au top maintenant','Le meilleur moment pour les servir, c’est maintenant.',d.filter(v=>statut(v).k==='apogee')],
    ['Au quotidien, petit budget',`Prêts à boire, jusqu'à ${R().budget} € la bouteille.`,d.filter(v=>isBudget(v)&&statut(v).k!=='attendre'&&statut(v).k!=='inconnu')],
    ['Vins d’exception prêts',`★★★, coups de cœur ou plus de ${R().exception} € — pour les grands moments.`,d.filter(v=>isExc(v)&&statut(v).k!=='attendre'&&statut(v).k!=='inconnu')],
-   ['À laisser dormir','Trop jeunes : patience.',d.filter(v=>statut(v).k==='attendre')],
+   ['Patience','Trop jeunes : on n’y touche pas encore.',d.filter(v=>statut(v).k==='attendre')],
    ['Garde à préciser','Renseignez la fenêtre de garde (ou demandez-la à Claude) pour recevoir des alertes.',d.filter(v=>statut(v).k==='inconnu')]];
   $('#boireListes').innerHTML = S2.map(([t,ds,L])=>L.length?`<h2 class="sec">${esc(t)} <span class="note">(${L.length})</span></h2><p class="lead">${esc(ds)}</p><div class="list">${L.sort(t.startsWith('Vins d’exception')?(a,b)=>prixRef(b)-prixRef(a):t.startsWith('✦')?(a,b)=>((theoAge(a)||[0,0])[1]-(theoAge(b)||[0,0])[1]):(a,b)=>(+a.jusqua||9999)-(+b.jusqua||9999)).map(card).join('')}</div>`:'').join('') || '<div class="empty">Ajoutez des bouteilles pour recevoir des conseils.</div>'; }
 function occasion(){ const res=suggere(occSel,$('#plat').value.trim()), occ=OCC.find(o=>o[0]===occSel)[1];
