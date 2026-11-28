@@ -147,6 +147,8 @@ h1,h2,h3,legend,.qte{font-family:"Cormorant Garamond",Georgia,serif}
 /* cave de Théo v1.7 */
 .theo{color:var(--gold)!important;font-weight:600}
 .julie{color:#c2185b!important;font-weight:600}
+.garde{color:#5b6770!important;font-weight:600}
+.b-garde{background:#5b6770;color:#fff}
 
 /* remettre en cave v2.0 */
 .jl{grid-template-columns:2.4em minmax(0,1fr) auto auto}
