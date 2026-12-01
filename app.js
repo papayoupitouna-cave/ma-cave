@@ -310,8 +310,13 @@ function renderJournal(){ const el=$('#journal'); if(!el) return;
 document.addEventListener('click',async e=>{ const r=e.target.closest('[data-ret]'); if(r){ e.stopPropagation(); const g=S.degustations.find(x=>x.id===r.dataset.ret); if(g&&confirm(`Remettre « ${g.vin||'cette bouteille'} » en cave et effacer cette sortie ?`)) await remettre(r.dataset.ret); return; } const l=e.target.closest('.jl[data-deg]'); if(!l) return; if(vins().some(x=>x.id===l.dataset.vin)) openSortie(l.dataset.vin,l.dataset.deg); else toast('Ce vin a été supprimé de la cave'); });
 
 /* ================= Fiche ================= */
-function openSheet(h){ $('#sb').innerHTML=h; $('#sheet').hidden=false; $('.sheet-in').scrollTop=0; }
-function closeSheet(){ $('#sheet').hidden=true; current=null; }
+/* Retour arrière du téléphone (glisser sur le côté) : une fiche ouverte et chaque onglet sont des étapes de l'historique */
+let finRetour=null, retourEnCours=null;
+function openSheet(h){ $('#sb').innerHTML=h; if($('#sheet').hidden){ try{ history.pushState({sheet:1},'',location.hash||'#cave'); }catch(e){} } $('#sheet').hidden=false; $('.sheet-in').scrollTop=0; }
+function closeSheet(){ $('#sheet').hidden=true; current=null;
+  if(history.state&&history.state.sheet&&!retourEnCours){ retourEnCours=new Promise(r=>{finRetour=r;}); setTimeout(()=>{ if(finRetour){ const f=finRetour; finRetour=null; retourEnCours=null; f(); } },800); history.back(); } }
+addEventListener('popstate',e=>{ if(finRetour){ const f=finRetour; finRetour=null; retourEnCours=null; f(); return; }
+  if(!$('#sheet').hidden&&!(e.state&&e.state.sheet)){ $('#sheet').hidden=true; current=null; } });
 function frise(v){ const de=+v.de, ju=+v.jusqua; if(!de||!ju||ju<de) return ''; const a=Math.min(de,Y)-1, b=Math.max(ju,Y)+1, pc=x=>((x-a)/(b-a)*100).toFixed(1)+'%';
   return `<div class="frise" aria-label="Fenêtre de garde"><div class="bar" style="left:${pc(de)};width:calc(${pc(ju)} - ${pc(de)})"></div><div class="now" style="left:${pc(Y)}"></div>
   <span class="lab" style="left:${pc(de)}">${de}</span>${+v.apogee&&+v.apogee!==de&&+v.apogee!==ju?`<span class="lab" style="left:${pc(+v.apogee)}">apogée ${+v.apogee}</span>`:''}<span class="lab" style="left:${pc(ju)}">${ju}</span></div>`; }
@@ -450,7 +455,7 @@ function telecharger(nom, texte, type){ const a=document.createElement('a'); a.h
 
 /* ================= Navigation et événements ================= */
 const VIEWS=['cave','boire','ajout','journal','reglages'];
-function show(v){ if(!VIEWS.includes(v)) v='cave'; document.querySelectorAll('.view').forEach(s=>s.classList.toggle('on',s.id==='v-'+v)); document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.v===v)); if(location.hash!=='#'+v) history.replaceState(null,'','#'+v); scrollTo(0,0); if(v==='boire') occasion(); }
+function show(v){ if(retourEnCours){ retourEnCours.then(()=>show(v)); return; } if(!VIEWS.includes(v)) v='cave'; document.querySelectorAll('.view').forEach(s=>s.classList.toggle('on',s.id==='v-'+v)); document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.v===v)); if(!location.hash) history.replaceState(null,'','#'+v); else if(location.hash!=='#'+v) history.pushState(null,'','#'+v); scrollTo(0,0); if(v==='boire') occasion(); }
 document.querySelector('.tabs').onclick=e=>{ const b=e.target.closest('button'); if(b) show(b.dataset.v); };
 addEventListener('hashchange',()=>show(location.hash.slice(1)));
 document.addEventListener('click',e=>{ const q=e.target.closest('.qb[data-q]'); if(q){ e.stopPropagation(); if(!q.disabled) quick(q.dataset.id,+q.dataset.q); return; } const c=e.target.closest('.card[data-id]'); if(c) openFiche(c.dataset.id); });
