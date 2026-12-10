@@ -522,6 +522,10 @@ $('#impF').onchange=async e=>{ const fl=e.target.files[0]; e.target.value=''; if
   catch(er){ $('#fMsg').textContent='Restauration impossible : '+er.message; } };
 addEventListener('online',()=>Sync.sync());
 document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='visible'){ const l=localStorage.getItem('mc_last'); if(!l||Date.now()-new Date(l)>60000) Sync.sync(); } });
+/* Reconnexion Google automatique : l'accès Drive expire chaque heure et Google exige un toucher pour le renouveler.
+   On profite donc du premier toucher n'importe où dans l'appli (au plus une fois toutes les 2 minutes), sans bouton à chercher. */
+let autoCo=0;
+document.addEventListener('click',()=>{ if(Sync.valid()||!Sync.cid()||!localStorage.getItem('mc_linked')||!navigator.onLine||Sync.busy) return; if(Date.now()-autoCo<120000) return; autoCo=Date.now(); Sync.connect().catch(()=>{}); },true);
 
 /* ================= Démarrage ================= */
 (async()=>{
