@@ -232,6 +232,24 @@ function card(v){ const s=statut(v), tg=typeTag(v);
   return `<div class="card${isExc(v)?' exc':''}" style="--tc:${tg[1]}" role="button" tabindex="0" data-id="${esc(v.id)}">${okImg(v.photo)?`<img src="${esc(v.photo)}" alt="">`:btl(v)}
   <div><span class="tag ${tg[2]}">${tg[0]}</span><b>${esc(label(v))}${v.millesime?' '+esc(v.millesime):''}</b><small>${esc([v.appellation,v.region].filter(Boolean).join(' · '))}</small><small>${esc([v.cave,v.emplacement].filter(Boolean).join(' — '))}</small>${prov(v)?`<small class="prov">${esc(prov(v))}</small>`:''}${inTheo(v)?`<small class="theo">✦ ${esc(theoTxt(v))}</small>`:''}${inJulie(v)?'<small class="julie">Vin de Julie · gardé pour elle</small>':''}${inGarde(v)?'<small class="garde">Bouteille à conserver · ne pas boire</small>':''}</div>
   <div class="right"><div class="qrow"><button class="qb" data-q="-1" data-id="${esc(v.id)}" aria-label="Sortir une bouteille" ${+v.qte?'':'disabled'}>−</button><span class="qte">${+v.qte||0}</span><button class="qb" data-q="1" data-id="${esc(v.id)}" aria-label="Ajouter une bouteille">+</button></div>${prixTag(v)}<span class="badge b-${s.k}">${esc(+v.qte?s.t:'Épuisé')}</span></div></div>`; }
+// Recherche : sans accents ni tirets, mots dans n'importe quel ordre, début de mot suffit, dans toutes les caves.
+const MOTS_VIDES=new Set(['de','du','des','la','le','les','l','d','et','au','aux','en','un','une','vin','vins','bouteille','bouteilles','pour','avec','je','cherche','chercher','veux','mon','ma','mes','sur','qui','que','a','y']);
+const motsRech=s=>String(s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,' ').trim().split(' ').filter(w=>w&&!MOTS_VIDES.has(w)).map(w=>w.length>3?w.replace(/s$/,''):w).map(w=>SYNO[w]||w);
+const SYNO={apero:'aperitif',apritif:'aperitif',st:'saint',ste:'sainte',raclette:'fromage',fondue:'fromage',tartiflette:'fromage',barbecue:'grillade',bbq:'grillade'};
+// Plusieurs mots : on garde d'abord les vins où ils se suivent (« cabernet franc » ≠ « France »).
+const suite=(v,mots)=>mots.length<2||motsRech(coeur(v)+' '+foin(v)).join(' ').includes(mots.join(' '));
+const motOk=(m,h,joint)=>h.some(w=>w.startsWith(m)||(m.length>=2&&w.includes(m))||(m.length>=6&&presque(m,w))||(m.length>=4&&w.length>=4&&m.startsWith(w)))||(m.length>=3&&joint.includes(m));
+// D'abord le nom, la cuvée, le domaine, l'appellation et le millésime ; si rien, tout le reste (cépages, plats, style, notes…).
+const coeur=v=>[v.nom,v.cuvee,v.producteur,v.appellation,v.millesime].join(' ');
+function score(v,mots,tout){ const h=motsRech(tout?foin(v):coeur(v)), joint=h.join(''); return mots.filter(m=>motOk(m,h,joint)).length; }
+function trouve(v,mots,tout){ return score(v,mots,tout)===mots.length; }
+function foin(v){ const ty=(TYPES.find(t=>t[0]===v.type)||[])[1]||'', tg=typeTag(v)[0].replace(/<[^>]*>/g,''), E=v.expert||{}, acc=[v.accords,...(Array.isArray(E.accords)?E.accords:[])].join(' ');
+  return [v.nom,v.cuvee,v.producteur,v.appellation,v.region,v.cepages,v.millesime,v.cave,v.emplacement,v.lieuAchat,v.mesComments,acc,E.degustation,E.presentation,ty,tg,v.type==='doux'?'moelleux liquoreux':'',v.type==='mute'?'porto':''].join(' '); }
+// Une faute de frappe tolérée (lettre en trop, en moins, changée ou inversée) pour les mots de 6 lettres et plus.
+function presque(a,b){ if(Math.abs(a.length-b.length)>1) return false;
+  const d=(x,y)=>{ const m=x.length,n=y.length,D=[...Array(m+1)].map((_,i)=>[i,...Array(n).fill(0)]); for(let j=1;j<=n;j++) D[0][j]=j;
+    for(let i=1;i<=m;i++) for(let j=1;j<=n;j++){ D[i][j]=Math.min(D[i-1][j]+1,D[i][j-1]+1,D[i-1][j-1]+(x[i-1]===y[j-1]?0:1)); if(i>1&&j>1&&x[i-1]===y[j-2]&&x[i-2]===y[j-1]) D[i][j]=Math.min(D[i][j],D[i-2][j-2]+1); } return D[m][n]; };
+  return d(a,b)<=1; }
 function renderCave(){ const ALL=vins(), J=ALL.filter(inJulie), M=ALL.filter(v=>!inJulie(v)); if(f.cave==='__julie'&&!J.length) f.cave=''; if(f.cave==='__garde'&&!ALL.some(inGarde)) f.cave=''; const L0=f.cave==='__julie'?J:f.cave==='__garde'?ALL.filter(inGarde):M, caves=[...new Set([...R().caves,...M.map(v=>v.cave).filter(Boolean)])];
   const nb=a=>a.filter(v=>+v.qte>0).reduce((s,v)=>s+(+v.qte||0),0), lb=(t,a)=>t+' ('+nb(a)+')';
   const inCave=(v,c)=>!c||c==='__julie'||(c==='__garde'?inGarde(v):c==='__theo'?inTheo(v):c==='__fr'?isFR(v):c==='__pt'?isPT(v):c==='__etr'?isEtr(v):v.cave===c);
@@ -243,10 +261,10 @@ function renderCave(){ const ALL=vins(), J=ALL.filter(inJulie), M=ALL.filter(v=>
   const q=$('#q').value.trim().toLowerCase(), tri=$('#tri').value;
   let L=L0.filter(v=>inCave(v,f.cave)&&(!f.type||v.type===f.type));
   if(f.stat==='vide') L=L.filter(v=>!(+v.qte)); else { L=L.filter(v=>+v.qte>0); if(f.stat==='urg') L=L.filter(v=>statut(v).o<=1); else if(f.stat==='exc') L=L.filter(isExc); else if(f.stat) L=L.filter(v=>statut(v).k===f.stat); }
-  if(q) L=L.filter(v=>[v.nom,v.cuvee,v.producteur,v.appellation,v.region,v.cepages,v.millesime,v.emplacement,v.lieuAchat].join(' ').toLowerCase().includes(q));
+  if(q){ const mots=motsRech(q); if(mots.length){ let P=ALL.filter(v=>trouve(v,mots,false)); if(!P.length) P=ALL.filter(v=>trouve(v,mots,true)); if(!P.length&&mots.length>1){ const sc=ALL.map(v=>[v,score(v,mots,true)]), mx=Math.max(...sc.map(x=>x[1])); if(mx>0) P=sc.filter(x=>x[1]===mx).map(x=>x[0]); } const S=P.filter(v=>suite(v,mots)), B=S.length?S:P; L=B.filter(v=>+v.qte>0); if(!L.length) L=B; } }
   const by={urgence:(a,b)=>statut(a).o-statut(b).o||(+a.jusqua||9999)-(+b.jusqua||9999),nom:(a,b)=>label(a).localeCompare(label(b),'fr'),mill:(a,b)=>(+a.millesime||0)-(+b.millesime||0),prix:(a,b)=>prixRef(b)-prixRef(a),qte:(a,b)=>(+b.qte||0)-(+a.qte||0)};
   L.sort(f.stat==='exc'&&tri==='urgence'?by.prix:by[tri]);
-  $('#liste').innerHTML = L.length ? L.map(card).join('') : (L0.length ? '<div class="empty"><h3>Aucun vin ici</h3>Changez la recherche ou les filtres.</div>' : '<div class="empty"><h3>Votre cave est vide</h3>Touchez <b>+ Ajouter</b> pour saisir vos premières bouteilles, ou importez un tableau.</div>'); }
+  $('#liste').innerHTML = L.length ? L.map(card).join('') : (L0.length ? (q?'<div class="empty"><h3>Aucun vin trouvé</h3>Essayez un seul mot : le domaine, l\'appellation ou le millésime.</div>':'<div class="empty"><h3>Aucun vin ici</h3>Changez les filtres.</div>') : '<div class="empty"><h3>Votre cave est vide</h3>Touchez <b>+ Ajouter</b> pour saisir vos premières bouteilles, ou importez un tableau.</div>'); }
 function renderBoire(){ chips($('#occ'),OCC,occSel,k=>{occSel=k;renderBoire();occasion()});
   const d=vins().filter(v=>+v.qte>0&&!inTheo(v)&&!inJulie(v)&&!inGarde(v)), dT=vins().filter(v=>+v.qte>0&&inTheo(v)), tp=theoR().prenom;
   const S2=[[`✦ La cave de ${tp} (${theoR().annee})`,`Ses bouteilles de naissance, mises de côté : elles n’apparaissent pas dans les autres conseils. L’âge indiqué est le plus bel anniversaire pour ouvrir chacune.`,dT],['À boire d’urgence','Leur fenêtre de garde se referme : ouvrez-les avant de les perdre.',d.filter(v=>statut(v).o<=1)],
