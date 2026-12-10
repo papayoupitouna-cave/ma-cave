@@ -121,7 +121,7 @@ const Sync = {
   async sync(){
     if(!this.cid()||!localStorage.getItem('mc_linked')){ this.status('','Drive non relié'); return; }
     if(!navigator.onLine){ this.status('run','Hors ligne'); return; }
-    if(!this.valid()){ this.status('err','Toucher pour reconnecter'); return; }
+    if(!this.valid()){ this.status('err','Touchez l’écran pour reconnecter'); if(window.google&&google.accounts) {} else this.loadGis().catch(()=>{}); return; }
     if(this.busy){ this.schedule(); return; }
     this.busy=true; this.status('run','Synchronisation…');
     try{
@@ -525,7 +525,7 @@ document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==
 /* Reconnexion Google automatique : l'accès Drive expire chaque heure et Google exige un toucher pour le renouveler.
    On profite donc du premier toucher n'importe où dans l'appli (au plus une fois toutes les 2 minutes), sans bouton à chercher. */
 let autoCo=0;
-document.addEventListener('click',()=>{ if(Sync.valid()||!Sync.cid()||!localStorage.getItem('mc_linked')||!navigator.onLine||Sync.busy) return; if(Date.now()-autoCo<120000) return; autoCo=Date.now(); Sync.connect().catch(()=>{}); },true);
+document.addEventListener('click',e=>{ if(e.target.closest('#syncBtn,#gSync')||Sync.valid()||!Sync.cid()||!localStorage.getItem('mc_linked')||!navigator.onLine||Sync.busy) return; if(Date.now()-autoCo<120000) return; autoCo=Date.now(); Sync.connect().catch(()=>{}); },true);
 
 /* ================= Démarrage ================= */
 (async()=>{
@@ -535,6 +535,7 @@ document.addEventListener('click',()=>{ if(Sync.valid()||!Sync.cid()||!localStor
   if(!R().seuils2){ if(+R().exception===40) R().exception=30; R().seuils2=1; }
   if(normCaves()) await idb.set('state',S).catch(()=>{});
   Sync.restore(); show(location.hash.slice(1)||'cave'); renderAll(); Sync.sync();
+  if(Sync.cid()&&localStorage.getItem('mc_linked')&&!Sync.valid()) Sync.loadGis().catch(()=>{}); // Google prêt d'avance : le premier toucher reconnecte sans attendre
   if('serviceWorker' in navigator && location.protocol==='https:') navigator.serviceWorker.register('sw.js').catch(()=>{});
 })();
 }
