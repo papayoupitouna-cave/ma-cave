@@ -78,6 +78,8 @@ function merge(other){
   if(other.reglages && String(other.reglages.majLe||'') > String(R().majLe||'')) S.reglages = {...DEF_R, ...other.reglages};
   normCaves();
   let nph=0; if(other.photos&&typeof other.photos==='object') for(const [id,ph] of Object.entries(other.photos)){ const v=S.vins.find(x=>x.id===id&&!x.supprime); if(v&&!okImg(v.photo)&&okImg(ph)){ v.photo=ph; v.majLe=now(); nph++; } }
+  // photos retouchées : remplacent l'ancienne photo seulement si elle n'a pas changé depuis
+  if(other.photosRetouchees&&typeof other.photosRetouchees==='object') for(const [id,r] of Object.entries(other.photosRetouchees)){ const v=S.vins.find(x=>x.id===id&&!x.supprime); if(v&&r&&okImg(r.photo)&&okImg(v.photo)&&v.photo.length===r.avantLong&&v.photo.endsWith(r.avantFin)){ v.photo=r.photo; v.majLe=now(); nph++; } }
   return nph;
 }
 const payload = () => ({app:'ma-cave', version:1, date:now(), reglages:S.reglages, vins:S.vins, degustations:S.degustations});
@@ -148,7 +150,7 @@ const Sync = {
       const j=await (await this.api(`https://www.googleapis.com/drive/v3/files?q=${q}&spaces=drive&fields=files(id,name)&pageSize=200`)).json();
       const deja=new Set(R().importes||[]); let nouv=0, vus=0, nph=0;
       for(const fi of j.files||[]){ if(deja.has(fi.id)) continue;
-        try{ const o=JSON.parse(await (await this.api(`https://www.googleapis.com/drive/v3/files/${fi.id}?alt=media`)).text()); if(o&&(Array.isArray(o.vins)||o.photos)){ const avant=vins().length; nph+=merge(o)||0; nouv+=vins().length-avant; } deja.add(fi.id); vus++; }catch(e){ if(e.message==='reconnect') throw e; } }
+        try{ const o=JSON.parse(await (await this.api(`https://www.googleapis.com/drive/v3/files/${fi.id}?alt=media`)).text()); if(o&&(Array.isArray(o.vins)||o.photos||o.photosRetouchees)){ const avant=vins().length; nph+=merge(o)||0; nouv+=vins().length-avant; } deja.add(fi.id); vus++; }catch(e){ if(e.message==='reconnect') throw e; } }
       if(vus){ R().importes=[...deja]; R().majLe=now(); }
       if(nouv) setTimeout(()=>toast(nouv+' vin'+(nouv>1?'s':'')+' ajouté'+(nouv>1?'s':'')+' par votre caviste'),300);
       if(nph) setTimeout(()=>toast(nph+' photo'+(nph>1?'s':'')+' de bouteille ajoutée'+(nph>1?'s':'')),nouv?2600:300);
@@ -457,10 +459,61 @@ function openForm(v={},titre,sec){ v={type:'rouge',format:'75 cl',qte:1,cave:R()
   $('#vfPhoto').onchange=async e=>{ const fl=e.target.files[0]; if(!fl) return; try{ v.photo=await vignette(fl); const ph=e.target.closest('.ph'); ph.querySelector('img,svg').outerHTML=`<img src="${v.photo}" alt="">`; ph.querySelector('span').textContent='Changer la photo'; }catch(er){ toast(er.message); } }; const s=$('#saveSim'); if(s) s.onclick=()=>go(true); }
 
 /* ================= Photo ================= */
+/* Retouche automatique de l'étiquette : redressement, recadrage 3:4 sur l'étiquette, balance des blancs, lumière, contraste, netteté. */
 function vignette(file){ return new Promise((ok,ko)=>{ const url=URL.createObjectURL(file), img=new Image();
-  img.onload=()=>{ const m=480, s=Math.min(1,m/Math.max(img.width,img.height)), c=document.createElement('canvas'); c.width=Math.round(img.width*s); c.height=Math.round(img.height*s);
-    c.getContext('2d').drawImage(img,0,0,c.width,c.height); URL.revokeObjectURL(url); ok(c.toDataURL('image/jpeg',.78)); };
+  img.onload=()=>{ URL.revokeObjectURL(url); try{ ok(retoucheEtiquette(img)); }catch(e){ const m=480, s=Math.min(1,m/Math.max(img.width,img.height)), c=document.createElement('canvas'); c.width=Math.round(img.width*s); c.height=Math.round(img.height*s); c.getContext('2d').drawImage(img,0,0,c.width,c.height); ok(c.toDataURL('image/jpeg',.8)); } };
   img.onerror=()=>ko(new Error('Image illisible')); img.src=url; }); }
+function retoucheEtiquette(img,larg=600){
+  const OW=larg, OH=Math.round(larg*4/3), W0=img.naturalWidth||img.width, H0=img.naturalHeight||img.height;
+  // 1. petite image d'analyse
+  const k=Math.min(1,260/Math.max(W0,H0)), w=Math.max(8,Math.round(W0*k)), h=Math.max(8,Math.round(H0*k));
+  const a=document.createElement('canvas'); a.width=w; a.height=h; const ax=a.getContext('2d',{willReadFrequently:true}); ax.drawImage(img,0,0,w,h);
+  const d=ax.getImageData(0,0,w,h).data, g=new Float32Array(w*h);
+  for(let i=0;i<w*h;i++) g[i]=.299*d[i*4]+.587*d[i*4+1]+.114*d[i*4+2];
+  // 2. inclinaison : bords horizontaux (lignes de texte, bords d'étiquette), profil le plus net entre -6° et +6°
+  const ex=[],ey=[],ew=[];
+  for(let y=1;y<h-1;y++) for(let x=1;x<w-1;x++){ const gy=g[(y+1)*w+x]-g[(y-1)*w+x], gx=g[y*w+x+1]-g[y*w+x-1]; if(Math.abs(gy)>40&&Math.abs(gy)>2*Math.abs(gx)){ ex.push(x-w/2); ey.push(y-h/2); ew.push(Math.abs(gy)); } }
+  const score=t=>{ const r=t*Math.PI/180, c=Math.cos(r), s=Math.sin(r), n=h*2, b=new Float32Array(n); for(let i=0;i<ex.length;i++){ const yy=Math.round(ey[i]*c-ex[i]*s+h); if(yy>=0&&yy<n) b[yy]+=ew[i]; } let q=0; for(const v of b) q+=v*v; return q; };
+  let ang=0; if(ex.length>150){ const s0=score(0); let best=s0; for(let t=-6;t<=6.01;t+=.5){ const q=score(t); if(q>best){best=q;ang=t;} } if(best<s0*1.08||Math.abs(ang)<.75) ang=0; }
+  // 3. image redressée (agrandie juste assez pour cacher les coins), puis zone claire et peu saturée = étiquette
+  const rad=-ang*Math.PI/180, cs=Math.abs(Math.cos(rad)), sn=Math.abs(Math.sin(rad));
+  const Z=ang?Math.max(cs+sn*h/w, cs+sn*w/h):1;
+  const b=document.createElement('canvas'); b.width=w; b.height=h; const bx=b.getContext('2d',{willReadFrequently:true});
+  bx.translate(w/2,h/2); bx.rotate(rad); bx.scale(Z,Z); bx.drawImage(img,-w/2,-h/2,w,h);
+  const e=bx.getImageData(0,0,w,h).data, m=new Uint8Array(w*h);
+  for(let i=0;i<w*h;i++){ const R=e[i*4],G=e[i*4+1],B=e[i*4+2], mx=Math.max(R,G,B), mn=Math.min(R,G,B); m[i]=(mx>140&&(mx-mn)<mx*.35)?1:0; }
+  const col=new Float32Array(w), row=new Float32Array(h);
+  for(let x=0;x<w;x++){ let s=0; for(let y=Math.round(h*.2);y<h*.8;y++) s+=m[y*w+x]; col[x]=s/(h*.6); }
+  const run=(arr,n,lim)=>{ let c=Math.floor(n/2); if(arr[c]<lim){ let bi=-1,bv=0; for(let i=Math.round(n*.3);i<n*.7;i++) if(arr[i]>bv){bv=arr[i];bi=i;} if(bv<lim) return null; c=bi; } let a0=c,a1=c; while(a0>0&&arr[a0-1]>=lim*.7) a0--; while(a1<n-1&&arr[a1+1]>=lim*.7) a1++; return [a0,a1]; };
+  let box=null; const cx=run(col,w,.45);
+  if(cx){ for(let y=0;y<h;y++){ let s=0; for(let x=cx[0];x<=cx[1];x++) s+=m[y*w+x]; row[y]=s/(cx[1]-cx[0]+1); } const cy=run(row,h,.4); if(cy) box=[cx[0],cy[0],cx[1]-cx[0]+1,cy[1]-cy[0]+1]; }
+  if(box&&(box[2]*box[3]<.12*w*h||box[2]<.4*w||box[2]>.85*w)) box=null;
+  // 4. cadre 3:4 autour de l'étiquette (marge 4 %), sinon cadre 3:4 centré
+  let X0=0,Y0=0,CW=w,CH=h;
+  if(box&&box[2]*box[3]<.82*w*h){ const mx=box[2]*.04, my=box[3]*.04; X0=box[0]-mx; Y0=box[1]-my; CW=box[2]+2*mx; CH=box[3]+2*my; }
+  const ccx=X0+CW/2, ccy=Y0+CH/2; if(CW/CH<.75) CW=CH*.75; else CH=CW/.75; if(CW>w){CW=w;CH=w/.75;} if(CH>h){CH=h;CW=h*.75;}
+  X0=Math.min(Math.max(0,ccx-CW/2),w-CW); Y0=Math.min(Math.max(0,ccy-CH/2),h-CH);
+  // 5. rendu pleine qualité : même transformation, appliquée à l'image d'origine
+  const o=document.createElement('canvas'); o.width=OW; o.height=OH; const ox=o.getContext('2d',{willReadFrequently:true});
+  ox.imageSmoothingQuality='high'; const sc=OW/CW;
+  ox.setTransform(sc,0,0,sc,-X0*sc,-Y0*sc); ox.translate(w/2,h/2); ox.rotate(rad); ox.scale(Z,Z); ox.drawImage(img,-w/2,-h/2,w,h); ox.setTransform(1,0,0,1,0,0);
+  const id=ox.getImageData(0,0,OW,OH), p=id.data, N=OW*OH;
+  // 6. balance des blancs sur le papier de l'étiquette (corrigée à 70 % pour garder les papiers crème)
+  const vals=new Uint8Array(N); for(let i=0;i<N;i++) vals[i]=Math.max(p[i*4],p[i*4+1],p[i*4+2]);
+  const hist=new Uint32Array(256); for(const v of vals) hist[v]++; const pct=q=>{ let c=0; for(let v=0;v<256;v++){ c+=hist[v]; if(c>=q*N) return v; } return 255; };
+  const v70=pct(.7); let sr=0,sg=0,sb=0,nn=0;
+  for(let i=0;i<N;i++){ const R=p[i*4],G=p[i*4+1],B=p[i*4+2],mx=vals[i],mn=Math.min(R,G,B); if(mx>=v70&&mx>60&&(mx-mn)<mx*.28){ sr+=R; sg+=G; sb+=B; nn++; } }
+  let gr=1,gg=1,gb=1; if(nn>N*.01){ sr/=nn; sg/=nn; sb/=nn; const gm=(sr+sg+sb)/3; gr=1+.7*(gm/sr-1); gg=1+.7*(gm/sg-1); gb=1+.7*(gm/sb-1); }
+  // 7. niveaux (0,8 % – 99,3 %), légère courbe en S, saturation +8 %
+  const h2=new Uint32Array(256); for(let i=0;i<N;i++){ h2[Math.min(255,Math.round(p[i*4]*gr))]++; h2[Math.min(255,Math.round(p[i*4+1]*gg))]++; h2[Math.min(255,Math.round(p[i*4+2]*gb))]++; }
+  const pc=q=>{ let c=0; for(let v=0;v<256;v++){ c+=h2[v]; if(c>=q*3*N) return v; } return 255; }; const lo=pc(.008), hi=Math.max(lo+40,pc(.993));
+  const lut=new Uint8ClampedArray(256); for(let v=0;v<256;v++){ let x=Math.min(1,Math.max(0,(v-lo)/(hi-lo))); x=x+.25*x*(1-x)*(2*x-1); lut[v]=Math.round(250*x); }
+  for(let i=0;i<N;i++){ const R=lut[Math.min(255,Math.round(p[i*4]*gr))],G=lut[Math.min(255,Math.round(p[i*4+1]*gg))],B=lut[Math.min(255,Math.round(p[i*4+2]*gb))], L=(R+G+B)/3; p[i*4]=L+(R-L)*1.08; p[i*4+1]=L+(G-L)*1.08; p[i*4+2]=L+(B-L)*1.08; }
+  // 8. netteté (masque flou léger)
+  const src=new Uint8ClampedArray(p);
+  for(let y=1;y<OH-1;y++) for(let x=1;x<OW-1;x++){ const i=(y*OW+x)*4; for(let c=0;c<3;c++){ const s=src[i+c-4]+src[i+c+4]+src[i+c-OW*4]+src[i+c+OW*4]; p[i+c]=src[i+c]*1.6-s*.15; } }
+  ox.putImageData(id,0,0); return o.toDataURL('image/jpeg',.8);
+}
 
 /* ================= Claude (hors appli) ================= */
 const SCHEMA='{"fiches":[{"id":"identifiant reçu","presentation":"2-3 phrases sur le domaine, l’appellation, le style","avis":"synthèse de ce qu’en disent guides et critiques, sans inventer de note précise","degustation":"profil attendu pour ce millésime","accords":["4 à 6 plats précis"],"aEviter":"accords à éviter","prix":{"min":0,"max":0,"commentaire":"prix public moyen constaté en France"},"garde":{"de":0,"apogee":0,"jusqua":0},"temperature":"ex. 15-16 °C","carafe":"conseil","fiabilite":"haute, moyenne ou faible"}]}';
@@ -541,7 +594,7 @@ $('#dCsv').onclick=()=>telecharger(`ma-cave-${today()}.csv`,'﻿'+csv(),'text/cs
 $('#share').onclick=async()=>{ const fl=new File([JSON.stringify(payload())],`ma-cave-sauvegarde-${today()}.json`,{type:'application/json'});
   if(navigator.canShare&&navigator.canShare({files:[fl]})){ try{ await navigator.share({files:[fl],title:'Sauvegarde Ma Cave'}); }catch(e){} } else $('#fMsg').textContent='Le partage de fichier n’est pas disponible ici : utilisez « Sauvegarde complète ».'; };
 $('#impF').onchange=async e=>{ const fl=e.target.files[0]; e.target.value=''; if(!fl) return;
-  try{ const j=JSON.parse(await fl.text()); if(!Array.isArray(j.vins)&&!j.photos) throw new Error('Fichier non reconnu');
+  try{ const j=JSON.parse(await fl.text()); if(!Array.isArray(j.vins)&&!j.photos&&!j.photosRetouchees) throw new Error('Fichier non reconnu');
     const t=now(); (j.vins||[]).forEach(v=>{ if(!v.majLe) v.majLe=t; }); (j.degustations||[]).forEach(d=>{ if(!d.majLe) d.majLe=t; });
     const avant=vins().length; const nph=merge(j)||0; await persist(); renderAll(); Sync.schedule&&Sync.schedule(); $('#fMsg').textContent=`Fusion faite : ${vins().length-avant} nouveau(x) vin(s)${nph?', '+nph+' photo(s)':''}, fiches plus récentes mises à jour.`; }
   catch(er){ $('#fMsg').textContent='Restauration impossible : '+er.message; } };
