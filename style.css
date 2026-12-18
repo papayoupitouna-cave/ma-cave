@@ -3,9 +3,9 @@
    PICTURE: la liste des bouteilles elle-même, et la frise de garde (prêt → apogée → limite) de chaque vin.
    COLOUR and TYPE: bordeaux profond dominant, blanc, or vieilli en accent ; Cormorant Garamond + Inter.
    LAYOUT: bandeau bordeaux en tête, une colonne calme, barre d'onglets en bas comme une appli mobile. */
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#150b0f);--ink:light-dark(#1d1216,#f2ebe6);--mut:light-dark(#6f5f64,#b5a5aa);
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#150b0f);--ink:light-dark(#1d1216,#f2ebe6);--mut:light-dark(#6f5f64,#b3bdd0);
 --wine:light-dark(#6b1730,#5a1428);--wine2:light-dark(#8e2342,#a3375a);--gold:light-dark(#9a7420,#d7b45a);--card:light-dark(#ffffff,#20121a);
---soft:light-dark(#f6f1f2,#2a1820);--line:light-dark(#e6dcdf,#3b2530);--ok:light-dark(#2f6b3f,#7fc08f);--warn:light-dark(#b0570b,#f0a35a);--bad:light-dark(#b3261e,#ff8a80)}
+--soft:light-dark(#f6f1f2,#2d3a52);--line:light-dark(#e6dcdf,#3b2530);--ok:light-dark(#2f6b3f,#7fc08f);--warn:light-dark(#b0570b,#f0a35a);--bad:light-dark(#b3261e,#ff8a80)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;padding-bottom:calc(76px + env(safe-area-inset-bottom))}
@@ -101,7 +101,7 @@ pre.prompt{white-space:pre-wrap;background:var(--soft);border-radius:10px;paddin
 ol.guide{padding-left:20px}ol.guide li{margin:6px 0}
 
 /* ===== Habillage premium v1.4 ===== */
-:root{--gold:light-dark(#a8843a,#d4b26a);--bg:light-dark(#faf8f5,#120a0d);--card:light-dark(#ffffff,#1c1116);--line:light-dark(#ebe3e0,#3b2530)}
+:root{--gold:light-dark(#a8843a,#d4b26a);--bg:light-dark(#faf8f5,#1a2233);--card:light-dark(#ffffff,#232d42);--line:light-dark(#ebe3e0,#3e4c66)}
 body{font-family:Inter,system-ui,sans-serif}
 h1,h2,h3,legend,.qte{font-family:"Cormorant Garamond",Georgia,serif}
 .top{background:radial-gradient(130% 150% at 0% 0%,#8e2342 0%,#5a1428 45%,#2a0a14 100%);border-bottom:1px solid rgba(212,178,106,.45)}
