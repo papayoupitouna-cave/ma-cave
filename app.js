@@ -188,12 +188,12 @@ function etapes(v){ const P=plateau(v); if(!P) return []; if(P.ju<Y) return [{k:
   const G=[]; for(let y=Y;y<=P.ju;y++){ const [k,t]=ph(y), g=G[G.length-1]; if(g&&g.k===k) g.b=y; else G.push({k,t,a:y,b:y}); } return G; }
 // Mini-courbe pour la liste : montée, apogée (bande dorée), déclin, point « aujourd’hui ».
 function miniCourbe(v){ const P=plateau(v); if(!P) return ''; const {de,ju,ps,pe}=P, x0=de-1.5, x1=ju+1.2, a=Math.min(x0,Y-.5), b=Math.max(x1,Y+.5);
-  const W=170,H=40,L=4,R=4,T=6,B=12, X=x=>L+(x-a)/(b-a)*(W-L-R), base=H-B;
+  const W=170,H=46,L=4,R=4,T=6,B=13, X=x=>L+(x-a)/(b-a)*(W-L-R), base=H-B;
   const ss=t=>{t=Math.min(1,Math.max(0,t));return t*t*(3-2*t)}, f=x=> x<=ps?ss((x-x0)/(ps-x0)):x<=pe?1:1-ss((x-pe)/(x1-pe)), Yp=x=>base-(base-T)*f(x);
   let d=''; for(let i=0;i<=60;i++){ const x=a+(b-a)*i/60; d+=(i?'L':'M')+X(x).toFixed(1)+' '+Yp(x).toFixed(1); }
-  const yn=Math.min(Math.max(Y,a),b), lab=(x,t,an)=>`<text x="${X(x).toFixed(1)}" y="${H-1}" text-anchor="${an}" class="mc-y">${t}</text>`;
-  const apA=Math.round(ps+.49), apB=Math.round(pe-.49), apT=apA>=apB?apA:apA+'–'+String(apB).slice(2);
-  return `<svg class="mc" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Apogée ${apT}"><rect x="${X(ps).toFixed(1)}" y="${T-3}" width="${Math.max(2,X(pe)-X(ps)).toFixed(1)}" height="${base-T+3}" class="mc-pl"/><line x1="${L}" x2="${W-R}" y1="${base}" y2="${base}" class="mc-ax"/><path d="${d}" class="mc-c"/><path d="M${X(ps).toFixed(1)} ${T}L${X(pe).toFixed(1)} ${T}" class="mc-ap"/><circle cx="${X(yn).toFixed(1)}" cy="${Yp(yn).toFixed(1)}" r="3.6" class="mc-dot"/>${lab(de,de,'middle')}${lab(ju,ju,'middle')}</svg>`; }
+  let dap=''; for(let i=0;i<=20;i++){ const x=ps+(pe-ps)*i/20; dap+=(i?'L':'M')+X(x).toFixed(1)+' '+Yp(x).toFixed(1); }
+  const yn=Math.min(Math.max(Y,a),b), xn=X(yn), loin=x=>Math.abs(X(x)-xn)>24, lab=(x,t,c)=>`<text x="${Math.min(Math.max(X(x),12),W-12).toFixed(1)}" y="${H-1}" text-anchor="middle" class="${c}">${t}</text>`;
+  return `<svg class="mc" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Aujourd’hui ${Y}"><line x1="${L}" x2="${W-R}" y1="${base}" y2="${base}" class="mc-ax"/><path d="${d}" class="mc-c"/><path d="${dap}" class="mc-ap"/><line x1="${xn.toFixed(1)}" x2="${xn.toFixed(1)}" y1="${T-4}" y2="${base}" class="mc-now"/><circle cx="${xn.toFixed(1)}" cy="${Yp(yn).toFixed(1)}" r="4" class="mc-dot"/>${loin(de)?lab(de,de,'mc-y'):''}${loin(ju)?lab(ju,ju,'mc-y'):''}${lab(yn,Y,'mc-y mc-yn')}</svg>`; }
 function etapesHtml(v){ const G=etapes(v); if(!G.length) return '';
   return `<span class="eta">${G.map(g=>`<span class="e-${g.k}${g.a<=Y&&Y<=g.b?' now':''}">${g.t} ${g.a===g.b?g.a:g.a+'–'+g.b}</span>`).join(' · ')}</span>`; }
 const isExc = v => v.guideNote==='3' || v.guideCC || prixRef(v) >= (+R().exception||40);
