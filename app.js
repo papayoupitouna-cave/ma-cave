@@ -41,11 +41,16 @@ const theoDef=v=>+v.millesime===+theoR().annee;
 const inJulie=v=>v.julie===true;
 const inGarde=v=>v.garder===true;
 const inTheo=v=>!inJulie(v)&&(v.theo===true||(v.theo!==false&&theoDef(v)));
+function theoProchain(){ const t=theoR(), md=(t.anniv||'10-23').split('-'), d=new Date(), y=d.getFullYear(), pass=(d.getMonth()+1)*100+d.getDate() > (+md[0])*100+(+md[1]); return (pass?y+1:y)-(+t.annee); }
+function theoPrevus(v){ const t=theoR(), A=Array.isArray(v.theoAges)?v.theoAges.map(Number).filter(a=>a>=theoProchain()):[]; return A.sort((a,b)=>a-b).map(a=>[a,+t.annee+a]); }
 function theoAge(v){ const t=theoR(), ju=+v.jusqua||9999, de=+v.de||0, ap=+v.apogee||0;
-  const C=[10,12,15,16,18,20,21,25,30,40].map(a=>[a,+t.annee+a]).filter(([a,y])=>y>=Y&&y<=ju); if(!C.length) return null;
-  const W=C.filter(([a,y])=>y>=de), L=W.length?W:C, F=L.filter(([a])=>a>=18&&a<=21), P=F.length?F:L;
-  return ap?P.reduce((b,x)=>Math.abs(x[1]-ap)<Math.abs(b[1]-ap)?x:b):(F.length?F[0]:P[P.length-1]); }
-function theoTxt(v){ if(!inTheo(v)) return ''; const a=theoAge(v), p=theoR().prenom; return a?`Cave de ${p} · pour ses ${a[0]} ans (${a[1]})`:`Cave de ${p} · à ouvrir sans attendre`; }
+  const Pv=theoPrevus(v); if(Pv.length) return Pv[0];
+  const a0=theoProchain(), C=[]; for(let a=a0;a<=40;a++){ const y=+t.annee+a; if(y<=ju) C.push([a,y]); } if(!C.length) return null;
+  const W=C.filter(([a,y])=>y>=de), L=W.length?W:C;
+  return ap?L.reduce((b,x)=>Math.abs(x[1]-ap)<Math.abs(b[1]-ap)?x:b):L[0]; }
+function theoTxt(v){ if(!inTheo(v)) return ''; const p=theoR().prenom, Pv=theoPrevus(v);
+  if(Pv.length){ const ages=Pv.map(x=>x[0]), n=ages.length, txt=n===1?ages[0]:ages.slice(0,-1).join(', ')+' et '+ages[n-1]; return `Cave de ${p} · pour ses ${txt} ans (${Pv.map(x=>x[1]).join(', ')})`; }
+  const a=theoAge(v); return a?`Cave de ${p} · pour ses ${a[0]} ans (${a[1]})`:`Cave de ${p} · à ouvrir sans attendre`; }
 let S = {vins:[], degustations:[], reglages:{...DEF_R}};
 const vins = () => S.vins.filter(v=>!v.supprime);
 const degs = () => S.degustations.filter(d=>!d.supprime);
