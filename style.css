@@ -176,3 +176,4 @@ h1,h2,h3,legend,.qte{font-family:"Cormorant Garamond",Georgia,serif}
 .ph img{width:120px;height:160px;border-radius:12px;object-fit:cover;box-shadow:0 0 0 1px rgba(255,255,255,.12),0 8px 20px -6px rgba(0,0,0,.45)}
 .eta{display:block;font-size:12.5px;line-height:1.5;color:inherit;margin-top:2px}.eta>span{white-space:nowrap}.eta .now{font-weight:700;text-decoration:underline;text-underline-offset:3px}
 .e-tot{color:#8a8a8a}.e-montee{color:var(--ok)}.e-apogee{color:var(--gold);font-weight:700}.e-declin{color:var(--warn)}.e-passe{color:var(--bad);font-weight:700}
+.mc{display:block;margin:6px 0 0;width:170px;height:40px}.mc-pl{fill:var(--gold);opacity:.16}.mc-ap{stroke:var(--gold);stroke-width:3.5;stroke-linecap:round}.mc-ax{stroke:var(--line);stroke-width:1}.mc-c{fill:none;stroke:var(--wine2);stroke-width:2}.mc-dot{fill:var(--gold);stroke:var(--card);stroke-width:1.5}.mc-y{font-size:9.5px;fill:var(--mut);font-family:Inter,system-ui,sans-serif}

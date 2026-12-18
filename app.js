@@ -186,6 +186,14 @@ function plateau(v){ const de=+v.de||0, ju=+v.jusqua||0; if(!de||!ju||ju<de) ret
 function etapes(v){ const P=plateau(v); if(!P) return []; if(P.ju<Y) return [{k:'passe',t:'Fenêtre passée',a:P.ju,b:P.ju}];
   const ph=y=> y<P.de?['tot','Trop tôt']: y<P.ps-.01?['montee','Montée']: y<=P.pe+.01?['apogee','Apogée']:['declin','Déclin'];
   const G=[]; for(let y=Y;y<=P.ju;y++){ const [k,t]=ph(y), g=G[G.length-1]; if(g&&g.k===k) g.b=y; else G.push({k,t,a:y,b:y}); } return G; }
+// Mini-courbe pour la liste : montée, apogée (bande dorée), déclin, point « aujourd’hui ».
+function miniCourbe(v){ const P=plateau(v); if(!P) return ''; const {de,ju,ps,pe}=P, x0=de-1.5, x1=ju+1.2, a=Math.min(x0,Y-.5), b=Math.max(x1,Y+.5);
+  const W=170,H=40,L=4,R=4,T=6,B=12, X=x=>L+(x-a)/(b-a)*(W-L-R), base=H-B;
+  const ss=t=>{t=Math.min(1,Math.max(0,t));return t*t*(3-2*t)}, f=x=> x<=ps?ss((x-x0)/(ps-x0)):x<=pe?1:1-ss((x-pe)/(x1-pe)), Yp=x=>base-(base-T)*f(x);
+  let d=''; for(let i=0;i<=60;i++){ const x=a+(b-a)*i/60; d+=(i?'L':'M')+X(x).toFixed(1)+' '+Yp(x).toFixed(1); }
+  const yn=Math.min(Math.max(Y,a),b), lab=(x,t,an)=>`<text x="${X(x).toFixed(1)}" y="${H-1}" text-anchor="${an}" class="mc-y">${t}</text>`;
+  const apA=Math.round(ps+.49), apB=Math.round(pe-.49), apT=apA>=apB?apA:apA+'–'+String(apB).slice(2);
+  return `<svg class="mc" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="Apogée ${apT}"><rect x="${X(ps).toFixed(1)}" y="${T-3}" width="${Math.max(2,X(pe)-X(ps)).toFixed(1)}" height="${base-T+3}" class="mc-pl"/><line x1="${L}" x2="${W-R}" y1="${base}" y2="${base}" class="mc-ax"/><path d="${d}" class="mc-c"/><path d="M${X(ps).toFixed(1)} ${T}L${X(pe).toFixed(1)} ${T}" class="mc-ap"/><circle cx="${X(yn).toFixed(1)}" cy="${Yp(yn).toFixed(1)}" r="3.6" class="mc-dot"/>${lab(de,de,'middle')}${lab(ju,ju,'middle')}</svg>`; }
 function etapesHtml(v){ const G=etapes(v); if(!G.length) return '';
   return `<span class="eta">${G.map(g=>`<span class="e-${g.k}${g.a<=Y&&Y<=g.b?' now':''}">${g.t} ${g.a===g.b?g.a:g.a+'–'+g.b}</span>`).join(' · ')}</span>`; }
 const isExc = v => v.guideNote==='3' || v.guideCC || prixRef(v) >= (+R().exception||40);
@@ -245,7 +253,7 @@ function typeTag(v){ const t=String(v.type||''); if(t.startsWith('eff')){ if(/ch
   const m={blanc:['Blanc','#e2c046','tg-bla'],doux:['Moelleux','#d18f22','tg-mo'],rose:['Rosé','#e9a493','tg-ros'],rouge:['Rouge','#7a1f3d','tg-rou'],mute:['Porto','#4a1424','tg-po']}; return m[t]||['Vin','#888','tg-rou']; }
 function card(v){ const s=statut(v), tg=typeTag(v);
   return `<div class="card${isExc(v)?' exc':''}" style="--tc:${tg[1]}" role="button" tabindex="0" data-id="${esc(v.id)}">${okImg(v.photo)?`<img src="${esc(v.photo)}" alt="">`:btl(v)}
-  <div><span class="tag ${tg[2]}">${tg[0]}</span><b>${esc(label(v))}${v.millesime?' '+esc(v.millesime):''}</b><small>${esc([v.appellation,v.region].filter(Boolean).join(' · '))}</small><small>${esc([v.cave,v.emplacement].filter(Boolean).join(' — '))}</small>${prov(v)?`<small class="prov">${esc(prov(v))}</small>`:''}${inTheo(v)?`<small class="theo">✦ ${esc(theoTxt(v))}</small>`:''}${!inTheo(v)&&!inJulie(v)&&!inGarde(v)&&+v.qte?etapesHtml(v):''}${inJulie(v)?'<small class="julie">Vin de Julie · gardé pour elle</small>':''}${inGarde(v)?'<small class="garde">Bouteille à conserver · ne pas boire</small>':''}</div>
+  <div><span class="tag ${tg[2]}">${tg[0]}</span><b>${esc(label(v))}${v.millesime?' '+esc(v.millesime):''}</b><small>${esc([v.appellation,v.region].filter(Boolean).join(' · '))}</small><small>${esc([v.cave,v.emplacement].filter(Boolean).join(' — '))}</small>${prov(v)?`<small class="prov">${esc(prov(v))}</small>`:''}${inTheo(v)?`<small class="theo">✦ ${esc(theoTxt(v))}</small>`:''}${!inTheo(v)&&!inJulie(v)&&!inGarde(v)&&+v.qte?miniCourbe(v)+etapesHtml(v):''}${inJulie(v)?'<small class="julie">Vin de Julie · gardé pour elle</small>':''}${inGarde(v)?'<small class="garde">Bouteille à conserver · ne pas boire</small>':''}</div>
   <div class="right"><div class="qrow"><button class="qb" data-q="-1" data-id="${esc(v.id)}" aria-label="Sortir une bouteille" ${+v.qte?'':'disabled'}>−</button><span class="qte">${+v.qte||0}</span><button class="qb" data-q="1" data-id="${esc(v.id)}" aria-label="Ajouter une bouteille">+</button></div>${prixTag(v)}<span class="badge b-${s.k}">${esc(+v.qte?s.t:'Épuisé')}</span></div></div>`; }
 // Recherche : sans accents ni tirets, mots dans n'importe quel ordre, début de mot suffit, dans toutes les caves.
 const MOTS_VIDES=new Set(['de','du','des','la','le','les','l','d','et','au','aux','en','un','une','vin','vins','bouteille','bouteilles','pour','avec','je','cherche','chercher','veux','mon','ma','mes','sur','qui','que','a','y']);
