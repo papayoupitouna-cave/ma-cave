@@ -49,8 +49,8 @@ function theoAge(v){ const t=theoR(), ju=+v.jusqua||9999, de=+v.de||0, ap=+v.apo
   const W=C.filter(([a,y])=>y>=de), L=W.length?W:C;
   return ap?L.reduce((b,x)=>Math.abs(x[1]-ap)<Math.abs(b[1]-ap)?x:b):L[0]; }
 function theoTxt(v){ if(!inTheo(v)) return ''; const p=theoR().prenom, Pv=theoPrevus(v);
-  if(Pv.length){ const ap=new Set((v.theoApogee||[]).map(Number)), ages=Pv.map(x=>x[0]+(ap.has(x[0])?'★':'')), n=ages.length, txt=n===1?ages[0]:ages.slice(0,-1).join(', ')+' et '+ages[n-1]; return `Cave de ${p} · buvable à ${txt} ans`+(ap.size?' (★ apogée)':''); }
-  const a=theoAge(v), ju=+v.jusqua||0, b=ju?ju-(+theoR().annee):0; return a?(b>a[0]?`Cave de ${p} · buvable de ${a[0]} à ${b} ans`:`Cave de ${p} · buvable à ${a[0]} ans`):`Cave de ${p} · à ouvrir sans attendre`; }
+  if(Pv.length){ const ap=new Set((v.theoApogee||[]).map(Number)), ages=Pv.map(x=>x[0]+(ap.has(x[0])?'★':'')), n=ages.length, txt=n===1?ages[0]:ages.slice(0,-1).join(', ')+' et '+ages[n-1]; return `Cave de ${p} · à ouvrir à ${txt} ans`+(ap.size?' (★ apogée)':''); }
+  const a=theoAge(v), ju=+v.jusqua||0, b=ju?ju-(+theoR().annee):0; return a?(b>a[0]?`Cave de ${p} · à ouvrir de ${a[0]} à ${b} ans`:`Cave de ${p} · à ouvrir à ${a[0]} ans`):`Cave de ${p} · à ouvrir sans attendre`; }
 let S = {vins:[], degustations:[], reglages:{...DEF_R}};
 const vins = () => S.vins.filter(v=>!v.supprime);
 const degs = () => S.degustations.filter(d=>!d.supprime);
@@ -180,12 +180,14 @@ function statut(v){ const de=+v.de||0, ap=+v.apogee||0, ju=+v.jusqua||0;
   if(ap&&Math.abs(ap-Y)<=1) return {k:'apogee',t:'Au top maintenant',o:3};
   if(ap&&ap<Y) return {k:'decline',t:'Ne plus attendre'+(ju?' · avant '+ju:''),o:2};
   return {k:'pret',t:'Ouvrable'+(ap?' · encore mieux en '+ap:''),o:4}; }
-// Années buvables, ★ = années d’apogée (le plateau de la courbe). Ex. « 2026, 2027★, 2028★, 2029 ».
+// Les étapes du vin, année par année : Trop tôt · Montée · Apogée · Déclin (mêmes étapes que la courbe).
 function plateau(v){ const de=+v.de||0, ju=+v.jusqua||0; if(!de||!ju||ju<de) return null; let ap=+v.apogee||Math.round((de+ju)/2); ap=Math.min(Math.max(ap,de),ju);
   const h=Math.max(.5,(ju-de)/6); return {de,ju,ap,ps:Math.max(de,ap-h),pe:Math.min(ju,ap+h)}; }
-function annees(v){ const P=plateau(v); if(!P) return ''; const d0=Math.max(P.de,Y); if(P.ju<d0) return 'Buvable : à ouvrir sans attendre';
-  const A=[]; let k=0; for(let y=d0;y<=P.ju;y++){ const st=y>=P.ps-.01&&y<=P.pe+.01; if(st) k++; A.push(y+(st?'★':'')); }
-  return 'Buvable : '+A.join(', ')+(k?' (★ apogée)':''); }
+function etapes(v){ const P=plateau(v); if(!P) return []; if(P.ju<Y) return [{k:'passe',t:'Fenêtre passée',a:P.ju,b:P.ju}];
+  const ph=y=> y<P.de?['tot','Trop tôt']: y<P.ps-.01?['montee','Montée']: y<=P.pe+.01?['apogee','Apogée']:['declin','Déclin'];
+  const G=[]; for(let y=Y;y<=P.ju;y++){ const [k,t]=ph(y), g=G[G.length-1]; if(g&&g.k===k) g.b=y; else G.push({k,t,a:y,b:y}); } return G; }
+function etapesHtml(v){ const G=etapes(v); if(!G.length) return '';
+  return `<span class="eta">${G.map(g=>`<span class="e-${g.k}${g.a<=Y&&Y<=g.b?' now':''}">${g.t} ${g.a===g.b?g.a:g.a+'–'+g.b}</span>`).join(' · ')}</span>`; }
 const isExc = v => v.guideNote==='3' || v.guideCC || prixRef(v) >= (+R().exception||40);
 const isBudget = v => { const p=prixRef(v); return p>0 && p<=(+R().budget||15); };
 (()=>{ const st=document.createElement('style'); st.textContent='.prix{font-size:13px;font-weight:700;padding:2px 8px;border-radius:999px;white-space:nowrap;background:var(--soft);color:var(--ink)}.prix.p-exc{background:var(--gold);color:#fff}.prix.p-bud{color:var(--ok)}.right{gap:5px}'; document.head.appendChild(st); })();
@@ -243,7 +245,7 @@ function typeTag(v){ const t=String(v.type||''); if(t.startsWith('eff')){ if(/ch
   const m={blanc:['Blanc','#e2c046','tg-bla'],doux:['Moelleux','#d18f22','tg-mo'],rose:['Rosé','#e9a493','tg-ros'],rouge:['Rouge','#7a1f3d','tg-rou'],mute:['Porto','#4a1424','tg-po']}; return m[t]||['Vin','#888','tg-rou']; }
 function card(v){ const s=statut(v), tg=typeTag(v);
   return `<div class="card${isExc(v)?' exc':''}" style="--tc:${tg[1]}" role="button" tabindex="0" data-id="${esc(v.id)}">${okImg(v.photo)?`<img src="${esc(v.photo)}" alt="">`:btl(v)}
-  <div><span class="tag ${tg[2]}">${tg[0]}</span><b>${esc(label(v))}${v.millesime?' '+esc(v.millesime):''}</b><small>${esc([v.appellation,v.region].filter(Boolean).join(' · '))}</small><small>${esc([v.cave,v.emplacement].filter(Boolean).join(' — '))}</small>${prov(v)?`<small class="prov">${esc(prov(v))}</small>`:''}${inTheo(v)?`<small class="theo">✦ ${esc(theoTxt(v))}</small>`:''}${!inTheo(v)&&!inJulie(v)&&!inGarde(v)&&+v.qte&&annees(v)?`<small class="ans">${esc(annees(v))}</small>`:''}${inJulie(v)?'<small class="julie">Vin de Julie · gardé pour elle</small>':''}${inGarde(v)?'<small class="garde">Bouteille à conserver · ne pas boire</small>':''}</div>
+  <div><span class="tag ${tg[2]}">${tg[0]}</span><b>${esc(label(v))}${v.millesime?' '+esc(v.millesime):''}</b><small>${esc([v.appellation,v.region].filter(Boolean).join(' · '))}</small><small>${esc([v.cave,v.emplacement].filter(Boolean).join(' — '))}</small>${prov(v)?`<small class="prov">${esc(prov(v))}</small>`:''}${inTheo(v)?`<small class="theo">✦ ${esc(theoTxt(v))}</small>`:''}${!inTheo(v)&&!inJulie(v)&&!inGarde(v)&&+v.qte?etapesHtml(v):''}${inJulie(v)?'<small class="julie">Vin de Julie · gardé pour elle</small>':''}${inGarde(v)?'<small class="garde">Bouteille à conserver · ne pas boire</small>':''}</div>
   <div class="right"><div class="qrow"><button class="qb" data-q="-1" data-id="${esc(v.id)}" aria-label="Sortir une bouteille" ${+v.qte?'':'disabled'}>−</button><span class="qte">${+v.qte||0}</span><button class="qb" data-q="1" data-id="${esc(v.id)}" aria-label="Ajouter une bouteille">+</button></div>${prixTag(v)}<span class="badge b-${s.k}">${esc(+v.qte?s.t:'Épuisé')}</span></div></div>`; }
 // Recherche : sans accents ni tirets, mots dans n'importe quel ordre, début de mot suffit, dans toutes les caves.
 const MOTS_VIDES=new Set(['de','du','des','la','le','les','l','d','et','au','aux','en','un','une','vin','vins','bouteille','bouteilles','pour','avec','je','cherche','chercher','veux','mon','ma','mes','sur','qui','que','a','y']);
@@ -382,13 +384,13 @@ function frise(v){ /* Courbe d’apogée : montée, plateau, déclin, repère «
    <line x1="${L}" x2="${W-R}" y1="${base}" y2="${base}" class="cb-ax"/>
    <path d="${d}" class="cb-c"/>
    <text x="${X(ps)-5}" y="${base-8}" text-anchor="end" class="cb-l">Montée</text>
-   <text x="${(X(ps)+X(pe))/2}" y="${base-8}" text-anchor="middle" class="cb-l">Plateau</text>
+   <text x="${(X(ps)+X(pe))/2}" y="${base-8}" text-anchor="middle" class="cb-l">Apogée</text>
    <text x="${X(pe)+5}" y="${base-8}" text-anchor="start" class="cb-l">Déclin</text>
    <line x1="${X(Y)}" x2="${X(Y)}" y1="${T-6}" y2="${base}" class="cb-now"/>
    <circle cx="${X(Y)}" cy="${Yp(Y)}" r="5" class="cb-dot"/>
    <text x="${X(Y)}" y="${T-12}" text-anchor="middle" class="cb-t">Aujourd’hui</text>
    ${yrs.map(tk).join('')}</svg>
-  ${inTheo(v)?'':`<p class="ans" style="margin:6px 0 0">${esc(annees(v))}</p>`}<p class="note" style="margin:6px 0 2px">Prêt dès ${de} · apogée ${+v.apogee||ap+' (estimée)'} · jusqu’en ${ju}. Estimation indicative.</p>
+  ${inTheo(v)?'':`<p style="margin:6px 0 0">${etapesHtml(v)}</p>`}<p class="note" style="margin:6px 0 2px">Prêt dès ${de} · apogée ${+v.apogee||ap+' (estimée)'} · jusqu’en ${ju}. Estimation indicative.</p>
   <p class="note cb-conf">${conf?bars(conf[1])+' Confiance '+conf[0]:'✎ Dates saisies à la main'}</p></section>`; }
 function dl(rows){ const r=rows.filter(x=>x[1]!==''&&x[1]!==undefined&&x[1]!==null&&x[1]!==false); return r.length?`<dl>${r.map(([k,v])=>`<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>`:'<p class="note">Non renseigné.</p>'; }
 const pen=s=>`<button type="button" class="pen-s" data-pen="${s}" aria-label="Modifier">✎</button>`;
