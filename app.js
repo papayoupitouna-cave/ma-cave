@@ -350,9 +350,34 @@ function closeSheet(){ $('#sheet').hidden=true; current=null;
   if(history.state&&history.state.sheet&&!retourEnCours){ retourEnCours=new Promise(r=>{finRetour=r;}); setTimeout(()=>{ if(finRetour){ const f=finRetour; finRetour=null; retourEnCours=null; f(); } },800); history.back(); } }
 addEventListener('popstate',e=>{ if(finRetour){ const f=finRetour; finRetour=null; retourEnCours=null; f(); return; }
   if(!$('#sheet').hidden&&!(e.state&&e.state.sheet)){ $('#sheet').hidden=true; current=null; } });
-function frise(v){ const de=+v.de, ju=+v.jusqua; if(!de||!ju||ju<de) return ''; const a=Math.min(de,Y)-1, b=Math.max(ju,Y)+1, pc=x=>((x-a)/(b-a)*100).toFixed(1)+'%';
-  return `<div class="frise" aria-label="Fenêtre de garde"><div class="bar" style="left:${pc(de)};width:calc(${pc(ju)} - ${pc(de)})"></div><div class="now" style="left:${pc(Y)}"></div>
-  <span class="lab" style="left:${pc(de)}">${de}</span>${+v.apogee&&+v.apogee!==de&&+v.apogee!==ju?`<span class="lab" style="left:${pc(+v.apogee)}">apogée ${+v.apogee}</span>`:''}<span class="lab" style="left:${pc(ju)}">${ju}</span></div>`; }
+function frise(v){ /* Courbe d’apogée : montée, plateau, déclin, repère « Aujourd’hui ». */ const de=+v.de||0, ju=+v.jusqua||0; if(!de||!ju||ju<de) return '';
+  let ap=+v.apogee||Math.round((de+ju)/2); ap=Math.min(Math.max(ap,de),ju);
+  const h=Math.max(.5,(ju-de)/6), ps=Math.max(de,ap-h), pe=Math.min(ju,ap+h);
+  const x0=de-2, x1=ju+1.5, a=Math.min(x0,Y-.5)-.3, b=Math.max(x1,Y+.5)+.3;
+  const rot=Math.floor(b)-Math.ceil(a)>8, W=320,H=rot?170:150,L=14,R=14,T=30,B=rot?54:34, X=x=>L+(x-a)/(b-a)*(W-L-R), base=H-B, top=T+14;
+  const ss=t=>{t=Math.min(1,Math.max(0,t));return t*t*(3-2*t)};
+  const f=x=> x<=ps ? ss((x-x0)/(ps-x0)) : x<=pe ? 1 : 1-ss((x-pe)/(x1-pe));
+  const Yp=x=>base-(top-T+ (base-top))*0+ -(base-top)*f(x)+0;
+  let d=''; for(let i=0;i<=120;i++){ const x=a+(b-a)*i/120; d+=(i?'L':'M')+X(x).toFixed(1)+' '+Yp(x).toFixed(1); }
+  const s=statut(v), fia=(v.expert&&v.expert.fiabilite||'').toLowerCase();
+  const conf=fia.startsWith('haut')?['forte',3]:fia.startsWith('moy')?['moyenne',2]:fia.startsWith('faib')?['faible',1]:null;
+  const bars=n=>`<svg width="14" height="12" viewBox="0 0 14 12" aria-hidden="true">${[0,1,2].map(i=>`<rect x="${i*5}" y="${8-i*4}" width="3" height="${4+i*4}" rx="1" fill="${i<n?'currentColor':'var(--line)'}"/>`).join('')}</svg>`;
+  const yrs=[]; for(let y=Math.ceil(a);y<=Math.floor(b);y++) yrs.push(y); const cle=[de,ap,ju,Y];
+  const tk=x=>`<line x1="${X(x)}" x2="${X(x)}" y1="${base}" y2="${base+4}" class="cb-ax"/>`+(rot?`<text transform="translate(${X(x)+3} ${base+8}) rotate(-60)" text-anchor="end" class="cb-y${cle.includes(x)?' cb-k':''}">${x}</text>`:`<text x="${X(x)}" y="${base+16}" text-anchor="middle" class="cb-y${cle.includes(x)?' cb-k':''}">${x}</text>`);
+  return `<section class="cb" aria-label="Courbe d'apogée"><div class="cb-h"><h3>L’apogée</h3><span class="badge b-${s.k}">${s.t}</span></div>
+  <svg viewBox="0 0 ${W} ${H}" class="cb-svg" role="img" aria-label="Montée jusqu'en ${Math.round(ps)}, plateau jusqu'en ${Math.round(pe)}, déclin jusqu'en ${ju}">
+   <rect x="${X(ps)}" y="${T}" width="${X(pe)-X(ps)}" height="${base-T}" class="cb-pl"/>
+   <line x1="${L}" x2="${W-R}" y1="${base}" y2="${base}" class="cb-ax"/>
+   <path d="${d}" class="cb-c"/>
+   <text x="${X(ps)-5}" y="${base-8}" text-anchor="end" class="cb-l">Montée</text>
+   <text x="${(X(ps)+X(pe))/2}" y="${base-8}" text-anchor="middle" class="cb-l">Plateau</text>
+   <text x="${X(pe)+5}" y="${base-8}" text-anchor="start" class="cb-l">Déclin</text>
+   <line x1="${X(Y)}" x2="${X(Y)}" y1="${T-6}" y2="${base}" class="cb-now"/>
+   <circle cx="${X(Y)}" cy="${Yp(Y)}" r="5" class="cb-dot"/>
+   <text x="${X(Y)}" y="${T-12}" text-anchor="middle" class="cb-t">Aujourd’hui</text>
+   ${yrs.map(tk).join('')}</svg>
+  <p class="note" style="margin:6px 0 2px">Prêt dès ${de} · apogée ${+v.apogee||ap+' (estimée)'} · jusqu’en ${ju}. Estimation indicative.</p>
+  <p class="note cb-conf">${conf?bars(conf[1])+' Confiance '+conf[0]:'✎ Dates saisies à la main'}</p></section>`; }
 function dl(rows){ const r=rows.filter(x=>x[1]!==''&&x[1]!==undefined&&x[1]!==null&&x[1]!==false); return r.length?`<dl>${r.map(([k,v])=>`<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl>`:'<p class="note">Non renseigné.</p>'; }
 const pen=s=>`<button type="button" class="pen-s" data-pen="${s}" aria-label="Modifier">✎</button>`;
 function openFiche(id){ const v=vins().find(x=>x.id===id); if(!v) return closeSheet(); current=id; const s=statut(v), e=v.expert, qq=encodeURIComponent([label(v),v.millesime].filter(Boolean).join(' '));
